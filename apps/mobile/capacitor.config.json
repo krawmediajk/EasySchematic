@@ -1,0 +1,9 @@
+{
+  "appId": "live.easyschematic.app",
+  "appName": "EasySchematic",
+  "webDir": "../../dist",
+  "backgroundColor": "#0f172a",
+  "android": {
+    "allowMixedContent": false
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "name": "easyschematic-desktop",
+  "productName": "EasySchematic",
+  "version": "0.45.0",
+  "description": "EasySchematic desktop app (Electron shell around the web build)",
+  "license": "AGPL-3.0",
+  "author": "duremovich",
+  "main": "main.cjs",
+  "private": true,
+  "scripts": {
+    "copy-web": "node -e \"require('fs').cpSync('../../dist','web',{recursive:true})\"",
+    "start": "npm run copy-web && electron .",
+    "dist:mac": "npm run copy-web && electron-builder --mac"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "live.easyschematic.desktop",
+    "productName": "EasySchematic",
+    "files": ["main.cjs", "web/**/*", "package.json"],
+    "directories": { "output": "release" },
+    "mac": {
+      "category": "public.app-category.graphics-design",
+      "icon": "icon.png",
+      "identity": "-",
+      "target": [
+        { "target": "dmg", "arch": ["arm64", "x64"] }
+      ]
+    }
+  }
+}

@@ -4,14 +4,18 @@ import { ReactFlowProvider } from "@xyflow/react";
 import "./index.css";
 import ErrorBoundary from "./components/ErrorBoundary.tsx";
 import { initServiceWorkerUpdates } from "./sw-register";
+import { installNativeDownloadShim } from "./nativeDownloadShim";
 
-initServiceWorkerUpdates();
+if (!import.meta.env.VITE_APP_SHELL) initServiceWorkerUpdates();
+else installNativeDownloadShim();
 
 const App = lazy(() => import("./App.tsx"));
 const LandingPage = lazy(() => import("./components/LandingPage.tsx"));
 
 /** Show landing page at "/" for first-time visitors (no skip pref and no special path). */
 function shouldShowLanding(): boolean {
+  // Native app shells (Electron / Capacitor) open straight into the editor.
+  if (import.meta.env.VITE_APP_SHELL) return false;
   const path = window.location.pathname;
   // Shared schematic links, or any non-root path — go straight to editor
   if (path !== "/") return false;
