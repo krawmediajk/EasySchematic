@@ -12,6 +12,7 @@ import { getPaperSize } from "../printConfig";
 import type { SchematicFile, SchematicNode, AnnotationData } from "../types";
 import ReportsDialog, { type ReportsTab } from "./ReportsDialog";
 import TitleBlockDialog from "./TitleBlockDialog";
+import ImageExportDialog from "./ImageExportDialog";
 import AboutDialog from "./AboutDialog";
 import PreferencesDialog from "./PreferencesDialog";
 import RoomDistancesDialog from "./RoomDistancesDialog";
@@ -149,6 +150,7 @@ export default function MenuBar() {
   const [nameValue, setNameValue] = useState(schematicName);
   const [reportsTab, setReportsTab] = useState<ReportsTab | null>(null);
   const [showTitleBlockDialog, setShowTitleBlockDialog] = useState(false);
+  const [showImageExport, setShowImageExport] = useState(false);
   const [showAboutDialog, setShowAboutDialog] = useState(false);
   const [showPreferences, setShowPreferences] = useState(false);
   const [showRoomDistances, setShowRoomDistances] = useState(false);
@@ -504,7 +506,7 @@ export default function MenuBar() {
 
   // ─── Export helpers ────────────────────────────────────
 
-  const doExportPng = () => exportImage(reactFlowInstance, { format: "png", pixelRatio: 4 });
+  const doExportPng = () => setShowImageExport(true);
   const doExportSvg = () => exportImage(reactFlowInstance, { format: "svg" });
   const doExportDxf = () => exportDxf(reactFlowInstance);
   const doExportPdf = () => {
@@ -701,7 +703,7 @@ export default function MenuBar() {
       },
     ],
     Export: [
-      { type: "item", label: "Export as PNG", onClick: doExportPng },
+      { type: "item", label: "Export Image (PNG/JPG)...", onClick: doExportPng },
       { type: "item", label: "Export as SVG", onClick: doExportSvg },
       { type: "item", label: "Export as DXF", onClick: doExportDxf },
       { type: "item", label: "Export as PDF", onClick: doExportPdf },
@@ -1083,6 +1085,13 @@ export default function MenuBar() {
 
       {reportsTab && (
         <ReportsDialog initialTab={reportsTab} onClose={() => setReportsTab(null)} />
+      )}
+      {showImageExport && (
+        <ImageExportDialog
+          reactFlowInstance={reactFlowInstance}
+          onClose={() => setShowImageExport(false)}
+          onEditTitleBlock={() => setShowTitleBlockDialog(true)}
+        />
       )}
       {showTitleBlockDialog && (
         <TitleBlockDialog onClose={() => setShowTitleBlockDialog(false)} />

@@ -1,5 +1,5 @@
 import { type ReactFlowInstance, getViewportForBounds } from "@xyflow/react";
-import { toBlob, toSvg } from "html-to-image";
+import { toBlob, toCanvas, toSvg } from "html-to-image";
 import { freezeSvgColors } from "./freezeSvgColors";
 import { describeExportError, scrubXmlIllegalDom } from "./exportCapturePrep";
 import { useSchematicStore } from "./store";
@@ -45,6 +45,83 @@ interface ExportOptions {
   pixelRatio?: number;
   format?: "png" | "svg";
   backgroundColor?: string;
+}
+
+export interface SchematicCapture {
+  /** Raster of the schematic on a transparent background. */
+  canvas: HTMLCanvasElement;
+  /** Size of the captured area in CSS pixels (bounds + padding). */
+  cssWidth: number;
+  cssHeight: number;
+  /** Raster pixels per CSS pixel actually used (after the budget cap). */
+  pixelRatio: number;
+}
+
+/**
+ * Capture the whole schematic as a transparent canvas, in either the light or
+ * the dark colour scheme regardless of the app's current theme. Used by the
+ * image-export dialog, which composes background, title block and logo itself.
+ * Returns null (after a toast) when there is nothing to capture or it fails.
+ */
+export async function captureSchematicToCanvas(
+  reactFlowInstance: ReactFlowInstance,
+  opts: { pixelRatio: number; theme: "light" | "dark"; padding?: number; quiet?: boolean },
+): Promise<SchematicCapture | null> {
+  const padding = opts.padding ?? EXPORT_PADDING;
+  const nodes = reactFlowInstance.getNodes();
+  if (nodes.length === 0) return null;
+  const bounds = reactFlowInstance.getNodesBounds(nodes);
+  const width = bounds.width + padding * 2;
+  const height = bounds.height + padding * 2;
+  const viewport = getViewportForBounds(bounds, width, height, 0.5, 2, 0);
+
+  const viewportEl = document.querySelector(".react-flow__viewport") as HTMLElement | null;
+  const flowEl = document.querySelector(".react-flow") as HTMLElement | null;
+  if (!viewportEl || !flowEl) return null;
+
+  const ratio = capExportPixelRatio(opts.pixelRatio, width, height);
+
+  const origGetPropertyValue = CSSStyleDeclaration.prototype.getPropertyValue;
+  CSSStyleDeclaration.prototype.getPropertyValue = function (prop) {
+    return origGetPropertyValue.call(this, prop) ?? "";
+  };
+  // [data-export-capturing] on <html> forces light variables; for a dark export
+  // the canvas subtree gets its own .dark class, which re-declares the dark
+  // variables (theme.css) and re-enables the .dark utility overrides there.
+  document.documentElement.setAttribute("data-export-capturing", "");
+  const addedDark = opts.theme === "dark" && !flowEl.classList.contains("dark");
+  if (addedDark) flowEl.classList.add("dark");
+  await new Promise<void>((resolve) =>
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+  );
+  const restoreColors = freezeSvgColors(viewportEl);
+  const restoreText = scrubXmlIllegalDom(viewportEl);
+  try {
+    const canvas = await toCanvas(viewportEl, {
+      width,
+      height,
+      pixelRatio: ratio,
+      style: {
+        width: `${width}px`,
+        height: `${height}px`,
+        transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.zoom})`,
+        background: "transparent",
+      },
+    });
+    return { canvas, cssWidth: width, cssHeight: height, pixelRatio: ratio };
+  } catch (err) {
+    console.error("Image capture failed:", err);
+    if (!opts.quiet) {
+      useSchematicStore.getState().addToast(`Image export failed — ${describeExportError(err)}`, "error");
+    }
+    return null;
+  } finally {
+    restoreText();
+    restoreColors();
+    if (addedDark) flowEl.classList.remove("dark");
+    CSSStyleDeclaration.prototype.getPropertyValue = origGetPropertyValue;
+    document.documentElement.removeAttribute("data-export-capturing");
+  }
 }
 
 export async function exportImage(
